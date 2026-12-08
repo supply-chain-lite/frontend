@@ -583,7 +583,7 @@
         <!-- Pagination -->
         <div class="d-flex align-items-center gap-2">
           <div
-            class="d-flex align-items-center gap-2"
+            class="d-none align-items-center gap-2"
             id="paginationControls"
             role="group"
             aria-label="Pagination"
@@ -639,7 +639,15 @@
               <i class="fas fa-chevron-right" aria-hidden="true"></i>
             </button>
           </div>
-          <span class="text-muted mx-2" id="paginationInfo" aria-live="polite"></span>
+          <span class="text-muted mx-2" id="paginationInfo" role="status">
+            <span
+              id="rowCountSpinner"
+              class="spinner-border spinner-border-sm me-1"
+              aria-hidden="true"
+              hidden
+            ></span>
+            <span id="rowCountText"></span>
+          </span>
         </div>
       </div>
     </main>

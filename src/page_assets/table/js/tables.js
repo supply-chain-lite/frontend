@@ -21,6 +21,7 @@ import {
 } from './commons';
 
 let tableLoaderDepth = 0;
+let tableDataLoad;
 
 /** CSS class applied to the row currently being edited. */
 const EDITING_CLASS = 'scl-row-editing';
@@ -228,7 +229,7 @@ async function getTableHeaders(appState) {
           .filter(([, value]) => value !== '')
       );
       appState.currentPage = 1; // Reset to first page on filter change, since current page may become invalid
-      appState.totalRowCount = null;
+      resetTableRowCount(appState);
       hideSummaryRow();
       closeAddRow();
       fetchTableData(appState);
@@ -406,6 +407,9 @@ function setEditControlsEnabled(enabled) {
  * @param {Object} appState - Application state used to build the request and control rendering. Required properties: `tableName`, `projectName`, `modelName`, `currentPage`, `pageSize`, `selectFilters`, `textFilters`, `columnNames`, and `sortColumns`. May include `columnFormats`.
  */
 async function fetchTableData(appState) {
+  tableDataLoad?.abort();
+  tableDataLoad = new AbortController();
+  const { signal } = tableDataLoad;
   showTableLoader();
   try {
     const dateCols = getDateColumnsInTextFilters(appState);
@@ -424,6 +428,7 @@ async function fetchTableData(appState) {
       date_columns: dateCols,
       column_names,
     });
+    if (signal.aborted) return;
 
     appState.currentRowCount = data.length;
     cancelEditing();
@@ -538,7 +543,7 @@ async function fetchTableData(appState) {
 
     refreshColumnHighlight(appState);
 
-    await populatePaginationInfo(appState);
+    void populatePaginationInfo(appState, signal);
   } finally {
     hideTableLoader();
   }
@@ -563,7 +568,7 @@ function initRefreshDataBtn(appState) {
     appState.sortColumns = [];
     appState.currentPage = 1; // Reset to first page on refresh, since filters may change total pages and current page may become invalid
     appState.selectedColumn = null;
-    appState.totalRowCount = null;
+    resetTableRowCount(appState);
 
     try {
       clearColumnHighlight();
@@ -736,7 +741,7 @@ async function populateFilterDropdown(dropdown, colName, appState, i) {
     window.bootstrap.Dropdown.getOrCreateInstance(toggleButton).hide();
     if (filterChanged) {
       appState.currentPage = 1;
-      appState.totalRowCount = null;
+      resetTableRowCount(appState);
       hideSummaryRow();
       closeAddRow();
       fetchTableData(appState);
@@ -755,7 +760,7 @@ async function populateFilterDropdown(dropdown, colName, appState, i) {
     window.bootstrap.Dropdown.getOrCreateInstance(toggleButton).hide();
     if (filterChanged) {
       appState.currentPage = 1;
-      appState.totalRowCount = null;
+      resetTableRowCount(appState);
       hideSummaryRow();
       closeAddRow();
       fetchTableData(appState);
@@ -832,84 +837,75 @@ function refreshColumnHighlight(appState) {
   applyColumnHighlight(idx + 1); // +1 for the leading checkbox column
 }
 
-/**
- * Update pagination UI and appState.totalRowCount based on the currently fetched rows and, when necessary, a remote total row count.
- *
- * Updates the contents and visibility of #paginationInfo and #paginationControls, sets #paginationPageInput and #paginationTotalPages, and assigns appState.totalRowCount when determinable. If appState.currentRowCount is less than pageSize the function computes and sets the total from the current page; if currentRowCount equals pageSize it may call the server endpoint `/tables/row-count` to obtain the total. On request failure the pagination UI is hidden and the info cleared.
- *
- * @param {Object} appState - Application state object.
- * @param {number} appState.currentRowCount - Number of rows returned for the current page (required to decide pagination state).
- * @param {number} appState.pageSize - Number of rows per page.
- * @param {number} appState.currentPage - Current page number (1-based).
- * @param {string} appState.tableName - Table name used when requesting total row count.
- * @param {string} appState.projectName - Project name used when requesting total row count.
- * @param {string} appState.modelName - Model name used when requesting total row count.
- * @param {Object} [appState.selectFilters] - Current select filters passed to the row-count request.
- * @param {Object} [appState.textFilters] - Current text filters passed to the row-count request.
- * @param {number} [appState.totalRowCount] - Will be set to the computed or fetched total row count.
- */
-async function populatePaginationInfo(appState) {
-  if (appState.currentRowCount === undefined) return;
+function setPaginationVisibility(visible) {
+  const controls = document.getElementById('paginationControls');
+  controls.classList.toggle('d-flex', visible);
+  controls.classList.toggle('d-none', !visible);
+}
 
-  const paginationControls = document.getElementById('paginationControls');
-  const paginationInfo = document.getElementById('paginationInfo');
+function setRowCountStatus(text, loading = false) {
+  document.getElementById('rowCountSpinner').hidden = !loading;
+  document.getElementById('rowCountText').textContent = text;
+}
 
-  if (appState.currentRowCount < appState.pageSize) {
-    // Fewer rows than page size — we're on the last (or only) page
+function resetTableRowCount(appState) {
+  tableDataLoad?.abort();
+  appState.totalRowCount = null;
+  setPaginationVisibility(false);
+  setRowCountStatus('');
+}
 
-    const totalRowCount = (appState.currentPage - 1) * appState.pageSize + appState.currentRowCount;
-    appState.totalRowCount = totalRowCount;
+/** Render known totals immediately and fetch a missing total in the background. */
+async function populatePaginationInfo(appState, signal) {
+  const { currentPage, currentRowCount, pageSize } = appState;
+  const offset = (currentPage - 1) * pageSize;
+  const shortPage = currentRowCount < pageSize;
 
-    if (appState.currentPage === 1) {
-      paginationInfo.textContent = `${totalRowCount} Row${totalRowCount !== 1 ? 's' : ''}`;
-      paginationControls.classList.remove('d-flex');
-      paginationControls.classList.add('d-none');
-    } else {
-      const start = (appState.currentPage - 1) * appState.pageSize + 1;
-      paginationInfo.textContent = `${start}-${totalRowCount} of ${totalRowCount} Rows`;
-      const pageInput = document.getElementById('paginationPageInput');
-      if (pageInput) pageInput.value = appState.currentPage;
+  if (shortPage) {
+    appState.totalRowCount = offset + currentRowCount;
+  }
+
+  if (appState.totalRowCount === null) {
+    setPaginationVisibility(false);
+    setRowCountStatus('Counting rows…', true);
+
+    try {
+      const dateCols = getDateColumnsInTextFilters(appState);
+      const { numericFilters, textFilters } = getNumericFiltersInTextFilters(appState);
+      const { row_count: totalRowCount } = await api.post(
+        '/tables/row-count',
+        {
+          table_name: appState.tableName,
+          project_name: appState.projectName,
+          model_name: appState.modelName,
+          select_filters: appState.selectFilters,
+          text_filters: textFilters,
+          numeric_filters: numericFilters,
+          date_columns: dateCols,
+        },
+        { signal, silent: true }
+      );
+      if (signal.aborted) return;
+      appState.totalRowCount = totalRowCount;
+    } catch {
+      if (!signal.aborted) setRowCountStatus('Row count unavailable');
+      return;
     }
+  }
+
+  const { totalRowCount } = appState;
+  if (shortPage && currentPage === 1) {
+    setRowCountStatus(`${totalRowCount} Row${totalRowCount !== 1 ? 's' : ''}`);
+    setPaginationVisibility(false);
     return;
   }
 
-  // currentRowCount === pageSize — there may be more rows, fetch total
-  paginationInfo.textContent = 'Fetching row count…';
-  try {
-    if (appState.currentPage === 1 && appState.totalRowCount === null) {
-      const dateCols = getDateColumnsInTextFilters(appState);
-      const { numericFilters, textFilters } = getNumericFiltersInTextFilters(appState);
-      const { row_count: totalRowCount } = await api.post('/tables/row-count', {
-        table_name: appState.tableName,
-        project_name: appState.projectName,
-        model_name: appState.modelName,
-        select_filters: appState.selectFilters,
-        text_filters: textFilters,
-        numeric_filters: numericFilters,
-        date_columns: dateCols,
-      });
-
-      appState.totalRowCount = totalRowCount;
-    }
-    const totalPages = Math.ceil(appState.totalRowCount / appState.pageSize);
-    const start = (appState.currentPage - 1) * appState.pageSize + 1;
-    const end = Math.min(start + appState.pageSize - 1, appState.totalRowCount);
-
-    paginationInfo.textContent = `${start}-${end} of ${appState.totalRowCount} Rows`;
-
-    // Show pagination controls and update page info
-    paginationControls.classList.remove('d-none');
-    paginationControls.classList.add('d-flex');
-    const pageInput = document.getElementById('paginationPageInput');
-    if (pageInput) pageInput.value = appState.currentPage;
-
-    const totalPagesSpan = document.getElementById('paginationTotalPages');
-    if (totalPagesSpan) totalPagesSpan.textContent = `of ${totalPages}`;
-  } catch {
-    paginationInfo.textContent = '';
-    paginationControls.classList.remove('d-flex');
-    paginationControls.classList.add('d-none');
-  }
+  const end = Math.min(offset + currentRowCount, totalRowCount);
+  setRowCountStatus(`${offset + 1}-${end} of ${totalRowCount} Rows`);
+  document.getElementById('paginationPageInput').value = currentPage;
+  document.getElementById('paginationTotalPages').textContent =
+    `of ${Math.ceil(totalRowCount / pageSize)}`;
+  setPaginationVisibility(true);
 }
 
 /**
@@ -1002,7 +998,7 @@ function initRemoveColumnBtn(appState) {
 
     appState.currentPage = 1;
     appState.selectedColumn = null;
-    appState.totalRowCount = null;
+    resetTableRowCount(appState);
 
     await getTableHeaders(appState);
     await fetchTableData(appState);
@@ -1552,7 +1548,7 @@ function initAddRowBtn(appState) {
         });
         bsToastSuccess('Row added');
         closeAddRow();
-        appState.totalRowCount = null;
+        resetTableRowCount(appState);
         await fetchTableData(appState);
       } catch {
         saveBtn.disabled = false;
@@ -1593,13 +1589,14 @@ function initDeleteRowsBtn(appState) {
 
     const head1 = document.getElementById('sclTableHead1');
     const selectAllCb = head1?.querySelector('input[type="checkbox"]');
-    const totalRowCount = appState.totalRowCount ?? appState.currentRowCount ?? selectedCount;
     const allSelected = !!selectAllCb && selectAllCb.checked && !selectAllCb.indeterminate;
 
-    const rowsToDelete = allSelected ? totalRowCount : selectedCount;
-    const confirmMsg = `This operation will delete ${rowsToDelete} row${
-      rowsToDelete !== 1 ? 's' : ''
-    }. Do you want to continue?`;
+    const rowsToDelete = allSelected ? appState.totalRowCount : selectedCount;
+    const scope =
+      rowsToDelete === null
+        ? 'all rows matching the current filters'
+        : `${rowsToDelete} row${rowsToDelete !== 1 ? 's' : ''}`;
+    const confirmMsg = `This operation will delete ${scope}. Do you want to continue?`;
     if (!window.confirm(confirmMsg)) return;
 
     const row_ids = allSelected ? [] : [...checkedBoxes].map((cb) => cb.value);
@@ -1620,7 +1617,7 @@ function initDeleteRowsBtn(appState) {
         row_ids,
       });
 
-      if (rows_deleted !== rowsToDelete) {
+      if (rowsToDelete !== null && rows_deleted !== rowsToDelete) {
         bsToastWarning(
           `Requested to delete ${rowsToDelete} row${rowsToDelete !== 1 ? 's' : ''} but ${rows_deleted} were deleted.`
         );
@@ -1633,7 +1630,7 @@ function initDeleteRowsBtn(appState) {
         selectAllCb.indeterminate = false;
       }
       appState.currentPage = 1;
-      appState.totalRowCount = null;
+      resetTableRowCount(appState);
       await fetchTableData(appState);
     } finally {
       hideTableLoader();
@@ -1992,5 +1989,6 @@ export {
   hideSummaryRow,
   initTableControls,
   readInputValue,
+  resetTableRowCount,
   selectColumn,
 };

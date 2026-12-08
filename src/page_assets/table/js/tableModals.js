@@ -15,6 +15,7 @@ import {
   getTableHeaders,
   hideSummaryRow,
   readInputValue,
+  resetTableRowCount,
 } from './tables';
 
 /**
@@ -259,7 +260,7 @@ function initSelectColumnsModal(appState) {
 
       appState.currentPage = 1;
       appState.selectedColumn = null;
-      appState.totalRowCount = null;
+      resetTableRowCount(appState);
 
       await getTableHeaders(appState);
       await fetchTableData(appState);
@@ -343,7 +344,7 @@ function initAddColumnBtn(appState) {
 
       appState.currentPage = 1;
       appState.selectedColumn = null;
-      appState.totalRowCount = null;
+      resetTableRowCount(appState);
 
       await getTableHeaders(appState);
       await fetchTableData(appState);
@@ -601,7 +602,7 @@ function initUpdateColumnBtn(appState) {
       bsToastSuccess(`${rows_updated} row${rows_updated !== 1 ? 's' : ''} updated`);
       modal.hide();
       appState.currentPage = 1;
-      appState.totalRowCount = null;
+      resetTableRowCount(appState);
       await fetchTableData(appState);
     } finally {
       submitBtn.disabled = false;
@@ -716,7 +717,7 @@ function setupUploadExcel(appState) {
         closeAddRow();
         appState.currentPage = 1;
         appState.selectedColumn = null;
-        appState.totalRowCount = null;
+        resetTableRowCount(appState);
         window.bootstrap.Modal.getInstance(modalEl)?.hide();
         return;
       }
@@ -731,7 +732,7 @@ function setupUploadExcel(appState) {
       closeAddRow();
       appState.currentPage = 1;
       appState.selectedColumn = null;
-      appState.totalRowCount = null;
+      resetTableRowCount(appState);
 
       const head1 = document.getElementById('sclTableHead1');
       const selectAllCb = head1?.querySelector('input[type="checkbox"]');
@@ -824,7 +825,7 @@ function setupUploadDataFile(appState) {
       window.bootstrap.Modal.getInstance(modalEl)?.hide();
       appState.currentPage = 1;
       appState.selectedColumn = null;
-      appState.totalRowCount = null;
+      resetTableRowCount(appState);
       hideSummaryRow();
       closeAddRow();
       await fetchTableData(appState);
