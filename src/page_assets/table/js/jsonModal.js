@@ -1,4 +1,4 @@
-import { showCopyFeedback } from './copyFeedback.js';
+import { copyModalText, showCopyFeedback } from './copyFeedback.js';
 import { formatJsonLosslessly } from './jsonFormat.js';
 import { Modal } from 'bootstrap/dist/js/bootstrap.bundle.min.js';
 import { bsToastError } from '../../../common/js/bsToast.js';
@@ -62,27 +62,12 @@ modalElement.addEventListener('hidden.bs.modal', () => {
   previousFocus?.focus({ preventScroll: true });
 });
 
-document.getElementById('copyJsonValue').addEventListener('click', async () => {
-  const text = content.textContent;
+const copyButton = document.getElementById('copyJsonValue');
+copyButton.addEventListener('click', async () => {
   try {
-    await window.navigator.clipboard.writeText(text);
-    showCopyFeedback(document.getElementById('copyJsonValue'));
+    await copyModalText(content.textContent, copyButton, 'JSON to copy');
+    showCopyFeedback(copyButton);
   } catch {
-    // Keep the fallback inside the modal so Bootstrap's focus trap allows selection.
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.className = 'position-fixed opacity-0';
-    textarea.setAttribute('aria-label', 'JSON to copy');
-    modalElement.appendChild(textarea);
-    textarea.select();
-    try {
-      if (!document.execCommand('copy')) throw new Error('Copy failed');
-      showCopyFeedback(document.getElementById('copyJsonValue'));
-    } catch {
-      bsToastError('Could not copy JSON. Please select and copy the text manually.');
-    } finally {
-      textarea.remove();
-      document.getElementById('copyJsonValue').focus();
-    }
+    bsToastError('Could not copy JSON. Please select and copy the text manually.');
   }
 });

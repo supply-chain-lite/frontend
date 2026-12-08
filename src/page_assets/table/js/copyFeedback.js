@@ -1,5 +1,25 @@
 const feedbackByButton = new WeakMap();
 
+export async function copyModalText(text, button, label) {
+  try {
+    await window.navigator.clipboard.writeText(text);
+  } catch {
+    // Keep the fallback inside the modal so Bootstrap's focus trap allows selection.
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.className = 'position-fixed opacity-0';
+    textarea.setAttribute('aria-label', label);
+    button.closest('.modal').appendChild(textarea);
+    textarea.select();
+    try {
+      if (!document.execCommand('copy')) throw new Error('Copy failed');
+    } finally {
+      textarea.remove();
+      button.focus();
+    }
+  }
+}
+
 /** Show copy confirmation and restore the original button after two seconds. */
 export function showCopyFeedback(button) {
   const previous = feedbackByButton.get(button);

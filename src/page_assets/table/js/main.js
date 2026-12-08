@@ -8,6 +8,7 @@ import api from '@/common/js/api';
 import { saveRedirectUrl, handleAccessControlRedirect, currentPageUrl } from '@/common/js/auth';
 import { getTableHeaders, fetchTableData, fetchColumnFormats, initTableControls } from './tables';
 import { initTableModals } from './tableModals';
+import { initTableDdlModal } from './tableDdlModal';
 import { bsToastError } from '../../../common/js/bsToast';
 import { $, ready } from '@/common/js/dom';
 
@@ -147,6 +148,7 @@ ready(async () => {
     return;
   }
 
+  initTableDdlModal(appState);
   await Promise.all([getTableHeaders(appState), fetchColumnFormats(appState)]);
   await fetchTableData(appState);
 
