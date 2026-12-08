@@ -23,6 +23,11 @@
   min-height: 200px;
 }
 
+#tablesAccordion .table {
+  table-layout: fixed;
+  overflow-wrap: anywhere;
+}
+
 /* ── Model tree (Add Existing Models modal) ──────────────────────────────── */
 .model-tree,
 .model-tree .tree-models {
