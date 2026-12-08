@@ -1764,8 +1764,8 @@ function initCopyRowsBtn(appState) {
  *
  * Clicking the button toggles a sticky footer row that displays per-column aggregates
  * (SUM / AVG / MIN / MAX / COUNT / MEDIAN) as configured on each column's format.
- * Only columns whose format has an `aggregation` set are sent to the server and
- * rendered in the summary row; the remaining cells in the summary row are blank.
+ * Numeric columns without a saved format default to SUM. Columns with a saved format
+ * use its configured aggregation. Cells without an aggregation are blank.
  *
  * The aggregated values are fetched from `/tables/summary` so that the aggregation is
  * computed across all rows that match the current select/text filters (not just the
@@ -1796,7 +1796,7 @@ function initShowSummaryBtn(appState) {
         if (fmt.aggregation) {
           aggregations[colName] = fmt.aggregation;
         }
-      } else if (isNumericType(dataType)) {
+      } else if (isNumericType(dataType) || isIntegerType(dataType)) {
         aggregations[colName] = 'SUM';
       }
     }
