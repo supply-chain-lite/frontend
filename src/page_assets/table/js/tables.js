@@ -5,6 +5,7 @@ import {
   defaultFormatType,
   isNumericType,
   isIntegerType,
+  getColumnAggregation,
   isTextType,
   excelSerialToDate,
   excelSerialToDatetime,
@@ -1791,14 +1792,8 @@ function initShowSummaryBtn(appState) {
     // Collect aggregations configured via column formatting
     const aggregations = {};
     for (const [colName, dataType] of appState.columnNames) {
-      const fmt = appState.columnFormats?.[colName];
-      if (fmt) {
-        if (fmt.aggregation) {
-          aggregations[colName] = fmt.aggregation;
-        }
-      } else if (isNumericType(dataType) || isIntegerType(dataType)) {
-        aggregations[colName] = 'SUM';
-      }
+      const aggregation = getColumnAggregation(dataType, appState.columnFormats?.[colName]);
+      if (aggregation) aggregations[colName] = aggregation;
     }
 
     if (Object.keys(aggregations).length === 0) {
