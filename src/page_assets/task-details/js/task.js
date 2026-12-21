@@ -235,13 +235,16 @@ function renderDetails(params, data) {
     actions.classList.remove('d-none');
     runProgress.classList.remove('d-none');
     $('#refreshBtn').classList.toggle('d-none', !isOwner);
-    $('#cancelBtn').classList.toggle('d-none', !isOwner);
+    $('#cancelBtn').classList.toggle('d-none', !isOwner || data.task_type === 'quick');
   } else {
     actions.classList.add('d-none');
     runProgress.classList.add('d-none');
   }
 
-  $('#taskSuccessActions').classList.toggle('d-none', status !== 'SUCCESS');
+  $('#taskSuccessActions').classList.toggle(
+    'd-none',
+    status !== 'SUCCESS' || data.task_type === 'quick'
+  );
   $('#scheduleTaskBtn')?.classList.add('d-none');
 
   renderIOSection(data);
