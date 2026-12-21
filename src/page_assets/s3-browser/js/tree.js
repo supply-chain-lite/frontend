@@ -96,10 +96,14 @@ function normalizePrefix(prefix) {
   return prefix.replace(/^\/+|\/+$/g, '');
 }
 
+function formatPathSegment(segment) {
+  return encodeURIComponent(segment).replaceAll('%20', ' ');
+}
+
 function locationPath(prefix = rootLocation.prefix) {
   const { scheme, bucket } = rootLocation;
-  const encodedPrefix = prefix.split('/').map(encodeURIComponent).join('/');
-  return `${scheme}://${encodeURIComponent(bucket)}${encodedPrefix ? `/${encodedPrefix}` : ''}`;
+  const encodedPrefix = prefix.split('/').map(formatPathSegment).join('/');
+  return `${scheme}://${formatPathSegment(bucket)}${encodedPrefix ? `/${encodedPrefix}` : ''}`;
 }
 
 function getItemPrefix(item, parentPrefix) {
@@ -160,7 +164,7 @@ function appendFolderContents(list, prefix) {
     const path =
       item.type === 'folder'
         ? locationPath(itemPrefix)
-        : `${locationPath(prefix)}/${encodeURIComponent(item.name)}`;
+        : `${locationPath(prefix)}/${formatPathSegment(item.name)}`;
     const isExpanded = item.type === 'folder' && expandedFolders.has(itemPrefix);
     const children = folderContents.get(itemPrefix);
     const listItem = document.createElement('li');
