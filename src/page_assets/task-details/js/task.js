@@ -241,7 +241,10 @@ function renderDetails(params, data) {
     runProgress.classList.add('d-none');
   }
 
-  $('#taskSuccessActions').classList.toggle('d-none', status !== 'SUCCESS' || data.task_type === 'quick');
+  $('#taskSuccessActions').classList.toggle(
+    'd-none',
+    status !== 'SUCCESS' || data.task_type === 'quick'
+  );
   $('#scheduleTaskBtn')?.classList.add('d-none');
 
   renderIOSection(data);
