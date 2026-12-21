@@ -3,6 +3,7 @@ import api from '@/common/js/api';
 import { bsToastWarning, bsToastSuccess, bsToastError } from '@/common/js/bsToast';
 import {
   defaultFormatType,
+  getColumnAggregation,
   formatCellValue,
   getDragAfterElement,
   getDateColumnsInTextFilters,
@@ -431,11 +432,11 @@ function initFormatColumnBtn(appState) {
     const colName = appState.selectedColumn;
     titleName.textContent = `${colName}`;
 
-    const fmt = appState.columnFormats?.[colName] ?? {};
-    const colMeta = appState.columnNames.find(([name]) => name === colName);
-    const defaultType = colMeta ? defaultFormatType(colMeta[1]) : 'TEXT';
-    columnTypeSelect.value = fmt.column_type ?? defaultType;
-    aggregationSelect.value = fmt.aggregation ?? '';
+    const savedFormat = appState.columnFormats?.[colName];
+    const fmt = savedFormat ?? {};
+    const dataType = appState.columnNames.find(([name]) => name === colName)?.[1] ?? '';
+    columnTypeSelect.value = fmt.column_type ?? defaultFormatType(dataType);
+    aggregationSelect.value = getColumnAggregation(dataType, savedFormat);
     prefixInput.value = fmt.prefix ?? '';
     separatorSelect.value = fmt.thousand_separator ?? 'YES';
     decimalsInput.value = fmt.decimal_places ?? 2;

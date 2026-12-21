@@ -59,6 +59,15 @@ function isTextType(dataType) {
   return TEXT_TYPE_RE.test(dataType);
 }
 
+/**
+ * Return the saved aggregation, or the default for an unformatted numeric column.
+ * A saved format without an aggregation means None, not the default.
+ */
+function getColumnAggregation(dataType, format) {
+  if (format) return format.aggregation ?? '';
+  return isNumericType(dataType) || isIntegerType(dataType) ? 'SUM' : '';
+}
+
 // ── Excel serial-date helpers ───────────────────────────────────────────────
 
 /** Excel epoch: 1899-12-30 (accounting for the Lotus 1-2-3 leap-year bug). */
@@ -185,6 +194,18 @@ function resolveCurrencySymbol(prefix) {
 // ── Numeric / cell value formatting ─────────────────────────────────────────
 
 /**
+ * Preserve exact integer strings outside JavaScript's safe integer range.
+ * Keep existing Number conversion for decimals and other value types.
+ */
+function toFormattableNumber(val) {
+  const num = Number(val);
+  if (typeof val === 'string' && !Number.isSafeInteger(num) && /^[+-]?\d+$/.test(val)) {
+    return BigInt(val);
+  }
+  return num;
+}
+
+/**
  * Format a value as a locale-aware number with up to two decimal places.
  *
  * For `null` returns an empty string. If the value can be converted to a finite number,
@@ -196,7 +217,7 @@ function resolveCurrencySymbol(prefix) {
  */
 function formatNumericValue(val) {
   if (val === null) return '';
-  const num = typeof val === 'number' ? val : Number(val);
+  const num = toFormattableNumber(val);
   if (Number.isNaN(num)) return String(val);
   return num.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 }
@@ -250,7 +271,7 @@ function formatCellValue(val, dataType, fmt) {
 
   // ── REAL / NUMERIC format ────────────────────────────────────────
   if (formatType === 'REAL' || formatType === 'NUMERIC') {
-    const num = typeof val === 'number' ? val : Number(val);
+    const num = toFormattableNumber(val);
     if (Number.isNaN(num)) return { text: String(val), align: 'right' };
 
     const decimals = fmt.decimal_places ?? 2;
@@ -281,7 +302,7 @@ function formatCellValue(val, dataType, fmt) {
     return { text: formatted, align: 'right' };
   }
   if (formatType === 'INTEGER') {
-    const num = typeof val === 'number' ? val : Number(val);
+    const num = toFormattableNumber(val);
     if (Number.isNaN(num)) return { text: String(val), align: 'right' };
     return {
       text: new Intl.NumberFormat(undefined, {
@@ -494,6 +515,7 @@ export {
   isNumericType,
   isIntegerType,
   isTextType,
+  getColumnAggregation,
   // Excel serial-date helpers
   excelSerialToDate,
   excelSerialToDatetime,
